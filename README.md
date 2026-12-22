@@ -1,0 +1,52 @@
+# Glass Remote
+
+A Roku remote for iPhone, styled after the Apple TV Siri Remote. Black and white, SF type throughout, Liquid Glass on iOS 26, and controls in Control Center.
+
+## What's in it
+
+- **Clickpad** — tap the centre for OK, tap the ring for arrows (hold to repeat), or swipe anywhere and it steps like a trackpad, one press per swipe distance with a haptic tick.
+- **Siri Remote layout** — Back | Home, Play/Pause | Volume, Mute | Volume. The volume rocker repeats while held.
+- **Playback row** — Rewind, Instant Replay, Options (✱), Fast Forward.
+- **Keyboard** — types into Roku search and sign-in boxes as you type, including deletes.
+- **Status pill** — device name with Online / Offline in a Liquid Glass capsule. Tap to switch devices or add one by IP.
+- **Auto-discovery** — finds Rokus on your Wi-Fi as soon as the app opens and follows a device if its IP address changes.
+- **Control Center** — Roku Remote (opens app), Play/Pause, Home, Mute and Power. These work without opening the app, and also on the Lock Screen and Action button.
+- **Siri & Shortcuts** — "Press Play/Pause on Glass Remote", "Open Glass Remote", or any button from the Shortcuts app.
+
+Removed from the Roku app: promotions, Roku search, microphone, the 123 pad, the live TV guide, and private listening (headphones) — that needs Roku's private audio stream, which isn't part of the public control API.
+
+## Build the IPA with GitHub
+
+1. Create a new GitHub repository and push this folder to the `main` branch.
+2. GitHub Actions runs **Build unsigned IPA** automatically (or run it from the Actions tab).
+3. When it finishes, open the run and download **GlassRemote-unsigned-ipa**.
+
+The workflow uses the `macos-26` runner with the newest Xcode 26, generates the Xcode project with XcodeGen from `project.yml`, builds without signing, and zips `Payload/GlassRemote.app` into `GlassRemote-unsigned.ipa`.
+
+To open it in Xcode on a Mac instead: `brew install xcodegen && xcodegen generate && open GlassRemote.xcodeproj`.
+
+## Install
+
+Sign the IPA with your own Apple ID using Sideloadly, AltStore, or similar. Requires iOS 18 or later; Liquid Glass appears on iOS 26+, with a frosted-material fallback on earlier versions.
+
+**Control Center controls share the selected Roku through the App Group `group.com.example.glassremote`.** If your signing tool can't keep App Groups (free Apple IDs often can't), the controls still work: they scan the network and use the first Roku they find, which takes a few seconds the first time.
+
+If you sign it yourself, change `com.example` in `project.yml` and `Shared/DeviceStore.swift` to your own identifier.
+
+## On the Roku
+
+Since Roku OS 14.1, button presses need **Settings › System › Advanced system settings › Control by mobile apps** set to enabled (Network access: Default). If it's in Limited mode the app tells you so.
+
+## How discovery works
+
+Roku's documented method is SSDP multicast, but iOS only allows multicast for apps with Apple's special multicast entitlement, which unsigned builds can't have. So the app runs SSDP and a subnet sweep at the same time: it asks every address on your Wi-Fi /24 for `http://<ip>:8060/query/device-info`, 48 at a time, which only needs the Local Network permission. A typical network is scanned in a few seconds.
+
+## Project layout
+
+```
+project.yml                    XcodeGen spec (app + Control Center extension)
+.github/workflows/build.yml    Unsigned IPA build
+App/                           SwiftUI app: remote, clickpad, device picker, keyboard
+Shared/                        Roku ECP client, discovery, storage, App Intents
+Widget/                        Control Center controls (WidgetKit ControlWidget)
+```
