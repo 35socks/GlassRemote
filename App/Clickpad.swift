@@ -9,7 +9,7 @@ struct Clickpad: View {
     var onHoldBegan: (RokuKey) -> Void = { _ in }
     var onHoldEnded: (RokuKey) -> Void = { _ in }
 
-    private enum Region: Equatable, CaseIterable {
+    fileprivate enum Region: Equatable, CaseIterable {
         case center, up, down, left, right
 
         var key: RokuKey {
@@ -36,57 +36,7 @@ struct Clickpad: View {
 
     var body: some View {
         GeometryReader { geo in
-            let size = min(geo.size.width, geo.size.height)
-            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-
-            ZStack {
-                // The glass disc.
-                Color.clear
-                    .frame(width: size, height: size)
-                    .glassSurface(Circle(), interactive: false)
-
-                // Pressed direction: a soft wedge of light under the finger.
-                if let pressed, pressed != .center {
-                    Circle()
-                        .trim(from: 0.0, to: 0.25)
-                        .stroke(Palette.pressed, style: StrokeStyle(lineWidth: size * 0.30, lineCap: .butt))
-                        .rotationEffect(.degrees(rotation(for: pressed)))
-                        .frame(width: size * 0.70, height: size * 0.70)
-                        .transition(.opacity)
-                }
-
-                // A faint groove between the ring and the centre button.
-                Circle()
-                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
-                    .frame(width: size * 0.48, height: size * 0.48)
-
-                ForEach(Region.directions, id: \.self) { region in
-                    Image(systemName: chevron(for: region))
-                        .font(.system(size: size * 0.05, weight: .semibold))
-                        .foregroundStyle(pressed == region ? Color.white : Palette.marker)
-                        .offset(markerOffset(region, radius: size * 0.37))
-                }
-
-                // Centre (OK) button.
-                Circle()
-                    .fill(Palette.sheen)
-                    .overlay { Circle().fill(pressed == .center ? Palette.pressed : Color.clear) }
-                    .overlay { Circle().stroke(Palette.rim, lineWidth: 1) }
-                    .overlay { Circle().stroke(Palette.heldRing, lineWidth: 1.5).opacity(holdingCenter ? 1 : 0) }
-                    .shadow(color: .black.opacity(0.45), radius: 12, y: 5)
-                    .frame(width: size * 0.40, height: size * 0.40)
-                    .scaleEffect(pressed == .center ? 0.96 : 1)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .animation(.easeOut(duration: 0.12), value: pressed)
-            .animation(.easeOut(duration: 0.15), value: holdingCenter)
-            .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($touching) { _, state, _ in state = true }
-                    .onChanged { value in handleChange(value, center: center, size: size) }
-                    .onEnded { value in handleEnd(value, center: center, size: size) }
-            )
+            pad(in: geo.size)
         }
         .aspectRatio(1, contentMode: .fit)
         .onChange(of: touching) { _, isTouching in
@@ -103,6 +53,22 @@ struct Clickpad: View {
         .accessibilityAction(named: "Down") { onKey(.down) }
         .accessibilityAction(named: "Left") { onKey(.left) }
         .accessibilityAction(named: "Right") { onKey(.right) }
+    }
+
+    private func pad(in area: CGSize) -> some View {
+        let size: CGFloat = min(area.width, area.height)
+        let center = CGPoint(x: area.width / 2, y: area.height / 2)
+        return ClickpadFace(size: size, pressed: pressed, holdingCenter: holdingCenter)
+            .frame(width: area.width, height: area.height)
+            .contentShape(Circle())
+            .gesture(dragGesture(center: center, size: size))
+    }
+
+    private func dragGesture(center: CGPoint, size: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($touching) { _, state, _ in state = true }
+            .onChanged { value in handleChange(value, center: center, size: size) }
+            .onEnded { value in handleEnd(value, center: center, size: size) }
     }
 
     // MARK: Gesture handling
@@ -193,9 +159,88 @@ struct Clickpad: View {
         return dy > 0 ? .down : .up
     }
 
+}
+
+/// The clickpad's drawing, split into small pieces so the compiler can type-check it quickly.
+private struct ClickpadFace: View {
+    let size: CGFloat
+    let pressed: Clickpad.Region?
+    let holdingCenter: Bool
+
+    var body: some View {
+        ZStack {
+            disc
+            wedge
+            groove
+            markers
+            centerButton
+        }
+        .animation(.easeOut(duration: 0.12), value: pressed)
+        .animation(.easeOut(duration: 0.15), value: holdingCenter)
+    }
+
+    /// The glass disc.
+    private var disc: some View {
+        Color.clear
+            .frame(width: size, height: size)
+            .glassSurface(Circle(), interactive: false)
+    }
+
+    /// Pressed direction: a soft wedge of light under the finger.
+    @ViewBuilder
+    private var wedge: some View {
+        if let pressed, pressed != .center {
+            let style = StrokeStyle(lineWidth: size * 0.30, lineCap: .butt)
+            Circle()
+                .trim(from: 0.0, to: 0.25)
+                .stroke(Palette.pressed, style: style)
+                .rotationEffect(.degrees(Self.rotation(for: pressed)))
+                .frame(width: size * 0.70, height: size * 0.70)
+                .transition(.opacity)
+        }
+    }
+
+    /// A faint groove between the ring and the centre button.
+    private var groove: some View {
+        let diameter: CGFloat = size * 0.48
+        return Circle()
+            .stroke(Color.white.opacity(0.07), lineWidth: 1)
+            .frame(width: diameter, height: diameter)
+    }
+
+    private var markers: some View {
+        ForEach(Clickpad.Region.directions, id: \.self) { region in
+            marker(region)
+        }
+    }
+
+    private func marker(_ region: Clickpad.Region) -> some View {
+        let color: Color = pressed == region ? .white : Palette.marker
+        return Image(systemName: Self.chevron(for: region))
+            .font(.system(size: size * 0.05, weight: .semibold))
+            .foregroundStyle(color)
+            .offset(Self.markerOffset(region, radius: size * 0.37))
+    }
+
+    /// Centre (OK) button.
+    private var centerButton: some View {
+        let isPressed: Bool = pressed == .center
+        let pressTint: Color = isPressed ? Palette.pressed : .clear
+        let ringOpacity: Double = holdingCenter ? 1 : 0
+        let diameter: CGFloat = size * 0.40
+        return Circle()
+            .fill(Palette.sheen)
+            .overlay { Circle().fill(pressTint) }
+            .overlay { Circle().stroke(Palette.rim, lineWidth: 1) }
+            .overlay { Circle().stroke(Palette.heldRing, lineWidth: 1.5).opacity(ringOpacity) }
+            .shadow(color: .black.opacity(0.45), radius: 12, y: 5)
+            .frame(width: diameter, height: diameter)
+            .scaleEffect(isPressed ? 0.96 : 1)
+    }
+
     /// Rotates the quarter-circle trim so it is centred on the pressed direction.
     /// A trim of 0–0.25 starts at 3 o'clock and runs clockwise to 6 o'clock (centred at 45°).
-    private func rotation(for region: Region) -> Double {
+    private static func rotation(for region: Clickpad.Region) -> Double {
         switch region {
         case .right: return -45
         case .down: return 45
@@ -205,7 +250,7 @@ struct Clickpad: View {
         }
     }
 
-    private func chevron(for region: Region) -> String {
+    private static func chevron(for region: Clickpad.Region) -> String {
         switch region {
         case .up: return "chevron.up"
         case .down: return "chevron.down"
@@ -215,7 +260,7 @@ struct Clickpad: View {
         }
     }
 
-    private func markerOffset(_ region: Region, radius: CGFloat) -> CGSize {
+    private static func markerOffset(_ region: Clickpad.Region, radius: CGFloat) -> CGSize {
         switch region {
         case .up: return CGSize(width: 0, height: -radius)
         case .right: return CGSize(width: radius, height: 0)
