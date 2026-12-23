@@ -20,9 +20,13 @@ final class RemoteModel {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var commands: AsyncStream<Command>.Continuation?
     @ObservationIgnored private var started = false
+    /// Keys currently held down on the Roku (long press). Released if the app leaves the foreground.
+    @ObservationIgnored private var heldKeys: Set<RokuKey> = []
 
     private enum Command {
         case key(RokuKey)
+        case down(RokuKey)
+        case up(RokuKey)
         case text(String)
     }
 
@@ -57,6 +61,7 @@ final class RemoteModel {
     }
 
     func stop() {
+        releaseHeldKeys()
         started = false
         pollTask?.cancel()
         pollTask = nil
@@ -145,6 +150,27 @@ final class RemoteModel {
         commands?.yield(.key(key))
     }
 
+    /// Long press: holds the key down on the Roku until `holdEnded` is called.
+    func holdBegan(_ key: RokuKey) {
+        guard device != nil else {
+            showPicker = true
+            return
+        }
+        guard heldKeys.insert(key).inserted else { return }
+        commands?.yield(.down(key))
+    }
+
+    func holdEnded(_ key: RokuKey) {
+        guard heldKeys.remove(key) != nil else { return }
+        commands?.yield(.up(key))
+    }
+
+    /// Never leave a key stuck down on the TV.
+    func releaseHeldKeys() {
+        for key in heldKeys { commands?.yield(.up(key)) }
+        heldKeys.removeAll()
+    }
+
     func type(_ text: String) {
         guard device != nil, !text.isEmpty else { return }
         commands?.yield(.text(text))
@@ -156,6 +182,10 @@ final class RemoteModel {
             switch command {
             case .key(let key):
                 try await RokuClient.keypress(key, on: target)
+            case .down(let key):
+                try await RokuClient.keydown(key, on: target)
+            case .up(let key):
+                try await RokuClient.keyup(key, on: target)
             case .text(let text):
                 for character in text {
                     try await RokuClient.literal(character, on: target)

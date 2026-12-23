@@ -1,18 +1,28 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Palette (black and white only)
+// MARK: - Palette (black, white and glass)
 
 enum Palette {
     static let background = Color.black
-    static let key = Color(white: 0.13)
-    static let keyPressed = Color(white: 0.24)
-    static let padOuter = Color(white: 0.11)
-    static let padInner = Color(white: 0.16)
-    static let padPressed = Color(white: 0.24)
-    static let marker = Color(white: 0.42)
     static let icon = Color.white
     static let secondaryText = Color(white: 0.62)
+    static let marker = Color.white.opacity(0.42)
+    /// Tint laid over glass while a key is pressed.
+    static let pressed = Color.white.opacity(0.16)
+    /// Ring shown around a key while it is being long-pressed.
+    static let heldRing = Color.white.opacity(0.8)
+    /// Faint top-lit sheen inside every glass surface.
+    static let sheen = LinearGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0.015)],
+                                      startPoint: .top, endPoint: .bottom)
+    /// Hairline rim, bright on top and fading out below, like light catching an edge.
+    static let rim = LinearGradient(colors: [Color.white.opacity(0.32), Color.white.opacity(0.04)],
+                                    startPoint: .top, endPoint: .bottom)
+}
+
+enum Timing {
+    /// How long a key must be held before it becomes a long press.
+    static let longPress: Duration = .milliseconds(450)
 }
 
 // MARK: - Haptics
@@ -21,10 +31,13 @@ enum Haptics {
     private static let light = UIImpactFeedbackGenerator(style: .light)
     private static let soft = UIImpactFeedbackGenerator(style: .soft)
     private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
+    private static let medium = UIImpactFeedbackGenerator(style: .medium)
 
     static func tick() { soft.impactOccurred(intensity: 0.7) }
     static func tap() { light.impactOccurred() }
     static func click() { rigid.impactOccurred(intensity: 0.9) }
+    /// A firmer bump when a press turns into a long press.
+    static func hold() { medium.impactOccurred(intensity: 1) }
 }
 
 // MARK: - Liquid Glass
@@ -38,6 +51,18 @@ extension View {
         } else {
             self.background(.ultraThinMaterial, in: shape)
         }
+    }
+
+    /// A finished glass surface: sheen, pressed tint, Liquid Glass, a lit rim and, while
+    /// long-pressed, a bright ring.
+    func glassSurface<S: Shape>(_ shape: S, pressed: Bool = false, held: Bool = false,
+                                interactive: Bool = true) -> some View {
+        self
+            .background { shape.fill(pressed ? Palette.pressed : Color.clear) }
+            .background { shape.fill(Palette.sheen) }
+            .liquidGlass(in: shape, interactive: interactive)
+            .overlay { shape.stroke(Palette.rim, lineWidth: 1) }
+            .overlay { shape.stroke(Palette.heldRing, lineWidth: 1.5).opacity(held ? 1 : 0) }
     }
 }
 
@@ -57,71 +82,125 @@ struct GlassGroup<Content: View>: View {
 
 // MARK: - Remote key
 
-/// A press-and-release key in the style of the Siri Remote's buttons.
-/// Optionally repeats while held (used for volume).
+/// What a key does when it is held down instead of tapped.
+struct LongPress {
+    /// Called once the hold passes `Timing.longPress`.
+    let began: () -> Void
+    /// Called when the finger lifts (or the touch is cancelled) after `began`.
+    let ended: () -> Void
+}
+
+/// A key in the style of the Siri Remote's buttons.
+/// - Plain keys fire as soon as they are touched.
+/// - `repeats` keys fire on touch and keep firing while held (volume).
+/// - `longPress` keys fire on release if tapped, or call `longPress` if held.
 struct RemoteKey<Label: View, S: Shape>: View {
     let shape: S
     var repeats: Bool = false
+    var longPress: LongPress? = nil
+    /// False when a parent draws one shared glass surface (the volume rocker).
+    var drawsSurface: Bool = true
     let accessibilityName: String
     let action: () -> Void
     @ViewBuilder let label: Label
 
     @State private var isPressed = false
-    @State private var repeatTask: Task<Void, Never>?
+    @State private var isHeld = false
+    @State private var holdTask: Task<Void, Never>?
+    @GestureState private var touching = false
 
     var body: some View {
-        label
-            .foregroundStyle(Palette.icon)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(isPressed ? Palette.keyPressed : Palette.key, in: shape)
-            .contentShape(shape)
-            .scaleEffect(isPressed ? 0.95 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.7), value: isPressed)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        guard !isPressed else { return }
-                        isPressed = true
-                        Haptics.tap()
-                        action()
-                        if repeats { startRepeating() }
-                    }
-                    .onEnded { _ in
-                        isPressed = false
-                        repeatTask?.cancel()
-                        repeatTask = nil
-                    }
-            )
-            .accessibilityElement()
-            .accessibilityLabel(accessibilityName)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { action() }
+        surface(
+            label
+                .foregroundStyle(Palette.icon)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
+        .contentShape(shape)
+        .scaleEffect(isPressed ? 0.94 : 1)
+        .animation(.spring(response: 0.22, dampingFraction: 0.7), value: isPressed)
+        .animation(.easeOut(duration: 0.15), value: isHeld)
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .updating($touching) { _, state, _ in state = true }
+                .onChanged { _ in touchDown() }
+                .onEnded { _ in touchUp(commit: true) }
+        )
+        .onChange(of: touching) { _, isTouching in
+            // A cancelled touch (incoming call, sheet, app switch) never reaches onEnded.
+            // Check on the next turn of the run loop, after onEnded would have run.
+            guard !isTouching else { return }
+            Task { @MainActor in if isPressed { touchUp(commit: false) } }
+        }
+        .onDisappear { if isPressed { touchUp(commit: false) } }
+        .accessibilityElement()
+        .accessibilityLabel(accessibilityName)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action() }
     }
 
-    private func startRepeating() {
-        repeatTask?.cancel()
-        repeatTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
-            while !Task.isCancelled && isPressed {
-                Haptics.tick()
-                action()
-                try? await Task.sleep(for: .milliseconds(140))
-            }
+    @ViewBuilder
+    private func surface(_ content: some View) -> some View {
+        if drawsSurface {
+            content.glassSurface(shape, pressed: isPressed, held: isHeld)
+        } else {
+            content.background { shape.fill(isPressed ? Palette.pressed : Color.clear) }
         }
+    }
+
+    private func touchDown() {
+        guard !isPressed else { return }
+        isPressed = true
+        Haptics.tap()
+
+        if repeats {
+            action()
+            holdTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                while !Task.isCancelled && isPressed {
+                    Haptics.tick()
+                    action()
+                    try? await Task.sleep(for: .milliseconds(140))
+                }
+            }
+        } else if let longPress {
+            holdTask = Task { @MainActor in
+                try? await Task.sleep(for: Timing.longPress)
+                guard !Task.isCancelled, isPressed else { return }
+                isHeld = true
+                Haptics.hold()
+                longPress.began()
+            }
+        } else {
+            action()
+        }
+    }
+
+    private func touchUp(commit: Bool) {
+        holdTask?.cancel()
+        holdTask = nil
+        if isHeld {
+            longPress?.ended()
+        } else if commit, longPress != nil, !repeats {
+            action()
+        }
+        isHeld = false
+        isPressed = false
     }
 }
 
-/// Circular icon key.
+/// Circular glass key.
 struct CircleKey: View {
     let systemImage: String
     let label: String
     var size: CGFloat = 70
     var iconSize: CGFloat = 22
     var repeats: Bool = false
+    var longPress: LongPress? = nil
     let action: () -> Void
 
     var body: some View {
-        RemoteKey(shape: Circle(), repeats: repeats, accessibilityName: label, action: action) {
+        RemoteKey(shape: Circle(), repeats: repeats, longPress: longPress,
+                  accessibilityName: label, action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: iconSize, weight: .medium))
         }
@@ -129,7 +208,7 @@ struct CircleKey: View {
     }
 }
 
-/// The tall volume rocker from the Siri Remote: one capsule, + on top, − below.
+/// The tall volume rocker from the Siri Remote: one glass capsule, + on top, − below.
 struct VolumeRocker: View {
     var width: CGFloat = 70
     var height: CGFloat
@@ -140,19 +219,20 @@ struct VolumeRocker: View {
         VStack(spacing: 0) {
             RemoteKey(shape: UnevenRoundedRectangle(topLeadingRadius: width / 2, bottomLeadingRadius: 0,
                                                     bottomTrailingRadius: 0, topTrailingRadius: width / 2),
-                      repeats: true, accessibilityName: "Volume up", action: onUp) {
+                      repeats: true, drawsSurface: false, accessibilityName: "Volume up", action: onUp) {
                 Image(systemName: "plus").font(.system(size: 22, weight: .medium))
             }
-            Rectangle()
-                .fill(Palette.background.opacity(0.6))
-                .frame(height: 1)
+            Capsule()
+                .fill(Color.white.opacity(0.14))
+                .frame(width: width * 0.36, height: 1)
             RemoteKey(shape: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: width / 2,
                                                     bottomTrailingRadius: width / 2, topTrailingRadius: 0),
-                      repeats: true, accessibilityName: "Volume down", action: onDown) {
+                      repeats: true, drawsSurface: false, accessibilityName: "Volume down", action: onDown) {
                 Image(systemName: "minus").font(.system(size: 22, weight: .medium))
             }
         }
         .frame(width: width, height: height)
+        .glassSurface(Capsule())
     }
 }
 
@@ -175,6 +255,7 @@ struct GlassIconButton: View {
         }
         .buttonStyle(.plain)
         .liquidGlass(in: Circle())
+        .overlay { Circle().stroke(Palette.rim, lineWidth: 1) }
         .accessibilityLabel(label)
     }
 }

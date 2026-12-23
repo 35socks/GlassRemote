@@ -14,6 +14,7 @@ struct GlassRemoteApp: App {
                 .tint(.white)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.start() } else if phase == .background { model.stop() }
+                    if phase != .active { model.releaseHeldKeys() }
                 }
         }
     }

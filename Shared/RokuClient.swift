@@ -125,6 +125,16 @@ enum RokuClient {
         try await post("/keypress/\(key.rawValue)", to: device)
     }
 
+    /// Starts holding a key down (`POST /keydown/<key>`). Always pair with `keyup`.
+    static func keydown(_ key: RokuKey, on device: RokuDevice) async throws {
+        try await post("/keydown/\(key.rawValue)", to: device)
+    }
+
+    /// Releases a key held with `keydown` (`POST /keyup/<key>`).
+    static func keyup(_ key: RokuKey, on device: RokuDevice) async throws {
+        try await post("/keyup/\(key.rawValue)", to: device)
+    }
+
     /// Types one character into an on-screen keyboard (`POST /keypress/Lit_<char>`).
     static func literal(_ character: Character, on device: RokuDevice) async throws {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")

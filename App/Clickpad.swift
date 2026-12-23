@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// Siri Remote–style clickpad.
-/// - Tap the centre: OK
+/// - Tap the centre: OK. Hold the centre: long-press OK (held down on the Roku until you let go)
 /// - Tap the ring top/bottom/left/right: arrow key (hold to repeat)
 /// - Swipe anywhere: one arrow press per step travelled, like a trackpad
 struct Clickpad: View {
     let onKey: (RokuKey) -> Void
+    var onHoldBegan: (RokuKey) -> Void = { _ in }
+    var onHoldEnded: (RokuKey) -> Void = { _ in }
 
-    private enum Region: Equatable {
+    private enum Region: Equatable, CaseIterable {
         case center, up, down, left, right
 
         var key: RokuKey {
@@ -19,12 +21,16 @@ struct Clickpad: View {
             case .right: return .right
             }
         }
+
+        static let directions: [Region] = [.up, .right, .down, .left]
     }
 
     @State private var anchor: CGPoint?
     @State private var consumed = false
     @State private var pressed: Region?
-    @State private var repeatTask: Task<Void, Never>?
+    @State private var holdingCenter = false
+    @State private var holdTask: Task<Void, Never>?
+    @GestureState private var touching = false
 
     private static let swipeStep: CGFloat = 46
 
@@ -34,42 +40,61 @@ struct Clickpad: View {
             let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
 
             ZStack {
-                Circle()
-                    .fill(Palette.padOuter)
+                // The glass disc.
+                Color.clear
                     .frame(width: size, height: size)
+                    .glassSurface(Circle(), interactive: false)
 
-                // Pressed direction: a soft wedge of light grey under the finger.
+                // Pressed direction: a soft wedge of light under the finger.
                 if let pressed, pressed != .center {
                     Circle()
                         .trim(from: 0.0, to: 0.25)
-                        .stroke(Palette.padPressed, style: StrokeStyle(lineWidth: size * 0.30, lineCap: .butt))
+                        .stroke(Palette.pressed, style: StrokeStyle(lineWidth: size * 0.30, lineCap: .butt))
                         .rotationEffect(.degrees(rotation(for: pressed)))
                         .frame(width: size * 0.70, height: size * 0.70)
                         .transition(.opacity)
                 }
 
-                ForEach(0..<4, id: \.self) { index in
-                    Circle()
-                        .fill(Palette.marker)
-                        .frame(width: 5, height: 5)
-                        .offset(markerOffset(index, radius: size * 0.41))
+                // A faint groove between the ring and the centre button.
+                Circle()
+                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
+                    .frame(width: size * 0.48, height: size * 0.48)
+
+                ForEach(Region.directions, id: \.self) { region in
+                    Image(systemName: chevron(for: region))
+                        .font(.system(size: size * 0.05, weight: .semibold))
+                        .foregroundStyle(pressed == region ? Color.white : Palette.marker)
+                        .offset(markerOffset(region, radius: size * 0.37))
                 }
 
+                // Centre (OK) button.
                 Circle()
-                    .fill(pressed == .center ? Palette.padPressed : Palette.padInner)
+                    .fill(Palette.sheen)
+                    .overlay { Circle().fill(pressed == .center ? Palette.pressed : Color.clear) }
+                    .overlay { Circle().stroke(Palette.rim, lineWidth: 1) }
+                    .overlay { Circle().stroke(Palette.heldRing, lineWidth: 1.5).opacity(holdingCenter ? 1 : 0) }
+                    .shadow(color: .black.opacity(0.45), radius: 12, y: 5)
                     .frame(width: size * 0.40, height: size * 0.40)
-                    .scaleEffect(pressed == .center ? 0.97 : 1)
+                    .scaleEffect(pressed == .center ? 0.96 : 1)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .animation(.easeOut(duration: 0.12), value: pressed)
+            .animation(.easeOut(duration: 0.15), value: holdingCenter)
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)
+                    .updating($touching) { _, state, _ in state = true }
                     .onChanged { value in handleChange(value, center: center, size: size) }
                     .onEnded { value in handleEnd(value, center: center, size: size) }
             )
         }
         .aspectRatio(1, contentMode: .fit)
+        .onChange(of: touching) { _, isTouching in
+            // A cancelled touch never reaches onEnded: tidy up (and release a held OK).
+            guard !isTouching else { return }
+            Task { @MainActor in if anchor != nil { reset() } }
+        }
+        .onDisappear { reset() }
         .accessibilityElement()
         .accessibilityLabel("Clickpad")
         .accessibilityHint("Swipe to move, double-tap to select")
@@ -88,16 +113,17 @@ struct Clickpad: View {
             consumed = false
             let hit = region(at: value.startLocation, center: center, size: size)
             pressed = hit
-            if let hit, hit != .center { scheduleRepeat(hit) }
+            if hit == .center { scheduleCenterHold() } else if let hit { scheduleRepeat(hit) }
             return
         }
-        guard let start = anchor else { return }
+        // While OK is held down, sliding the finger doesn't swipe.
+        guard !holdingCenter, let start = anchor else { return }
         let dx = value.location.x - start.x
         let dy = value.location.y - start.y
         guard max(abs(dx), abs(dy)) >= Self.swipeStep else { return }
 
         // Movement turns the touch into a swipe.
-        cancelRepeat()
+        cancelHoldTask()
         pressed = nil
         consumed = true
         let direction: Region = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
@@ -107,19 +133,39 @@ struct Clickpad: View {
     }
 
     private func handleEnd(_ value: DragGesture.Value, center: CGPoint, size: CGFloat) {
-        cancelRepeat()
+        cancelHoldTask()
         if !consumed, let hit = region(at: value.startLocation, center: center, size: size) {
             if hit == .center { Haptics.click() } else { Haptics.tap() }
             onKey(hit.key)
         }
+        reset()
+    }
+
+    /// Ends the touch: stops repeats and releases a held OK.
+    private func reset() {
+        cancelHoldTask()
+        if holdingCenter { onHoldEnded(.select) }
+        holdingCenter = false
         anchor = nil
         consumed = false
         pressed = nil
     }
 
+    private func scheduleCenterHold() {
+        cancelHoldTask()
+        holdTask = Task { @MainActor in
+            try? await Task.sleep(for: Timing.longPress)
+            guard !Task.isCancelled, pressed == .center else { return }
+            consumed = true
+            holdingCenter = true
+            Haptics.hold()
+            onHoldBegan(.select)
+        }
+    }
+
     private func scheduleRepeat(_ region: Region) {
-        cancelRepeat()
-        repeatTask = Task { @MainActor in
+        cancelHoldTask()
+        holdTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(480))
             while !Task.isCancelled && pressed == region {
                 consumed = true
@@ -130,9 +176,9 @@ struct Clickpad: View {
         }
     }
 
-    private func cancelRepeat() {
-        repeatTask?.cancel()
-        repeatTask = nil
+    private func cancelHoldTask() {
+        holdTask?.cancel()
+        holdTask = nil
     }
 
     // MARK: Geometry
@@ -159,12 +205,23 @@ struct Clickpad: View {
         }
     }
 
-    private func markerOffset(_ index: Int, radius: CGFloat) -> CGSize {
-        switch index {
-        case 0: return CGSize(width: 0, height: -radius)
-        case 1: return CGSize(width: radius, height: 0)
-        case 2: return CGSize(width: 0, height: radius)
-        default: return CGSize(width: -radius, height: 0)
+    private func chevron(for region: Region) -> String {
+        switch region {
+        case .up: return "chevron.up"
+        case .down: return "chevron.down"
+        case .left: return "chevron.left"
+        case .right: return "chevron.right"
+        case .center: return "circle"
+        }
+    }
+
+    private func markerOffset(_ region: Region, radius: CGFloat) -> CGSize {
+        switch region {
+        case .up: return CGSize(width: 0, height: -radius)
+        case .right: return CGSize(width: radius, height: 0)
+        case .down: return CGSize(width: 0, height: radius)
+        case .left: return CGSize(width: -radius, height: 0)
+        case .center: return .zero
         }
     }
 }

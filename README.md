@@ -1,10 +1,11 @@
 # Glass Remote
 
-A Roku remote for iPhone, styled after the Apple TV Siri Remote. Black and white, SF type throughout, Liquid Glass on iOS 26, and controls in Control Center.
+A Roku remote for iPhone, styled after the Apple TV Siri Remote. Black and white, SF type throughout, and every control made of Liquid Glass on iOS 26: glass keys with a lit rim, a glass clickpad, all set on a dark slab like the remote itself. Controls in Control Center too.
 
 ## What's in it
 
-- **Clickpad** — tap the centre for OK, tap the ring for arrows (hold to repeat), or swipe anywhere and it steps like a trackpad, one press per swipe distance with a haptic tick.
+- **Clickpad** — tap the centre for OK (hold it for a long-press OK), tap the ring for arrows (hold to repeat), or swipe anywhere and it steps like a trackpad, one press per swipe distance with a haptic tick.
+- **Long press** — hold OK, Back, Home, Play/Pause, Rewind, Instant Replay, Options or Fast Forward for about half a second. You feel a firmer tap and a ring lights up around the key, and the key is held down on the Roku (ECP `keydown`) until you lift your finger (`keyup`), just like holding a button on a physical remote. Hold Rewind or Fast Forward to scan, or hold OK where an app uses it. A held key is always released if the touch is interrupted or the app leaves the screen.
 - **Siri Remote layout** — Back | Home, Play/Pause | Volume, Mute | Volume. The volume rocker repeats while held.
 - **Playback row** — Rewind, Instant Replay, Options (✱), Fast Forward.
 - **Keyboard** — types into Roku search and sign-in boxes as you type, including deletes.

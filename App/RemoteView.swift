@@ -16,39 +16,22 @@ struct RemoteView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 6)
 
-                Spacer(minLength: compact ? 12 : 24)
+                Spacer(minLength: compact ? 10 : 20)
 
-                Clickpad { model.press($0) }
-                    .frame(maxWidth: compact ? 250 : 300)
-                    .padding(.horizontal, 40)
+                // The remote itself: one glass slab holding every control.
+                VStack(spacing: compact ? 18 : 26) {
+                    Clickpad(onKey: { model.press($0) },
+                             onHoldBegan: { model.holdBegan($0) },
+                             onHoldEnded: { model.holdEnded($0) })
+                        .frame(maxWidth: compact ? 220 : 250)
 
-                Spacer(minLength: compact ? 18 : 32)
-
-                // Siri Remote layout: back | TV, play/pause | volume, mute | volume
-                HStack(alignment: .top, spacing: 44) {
-                    VStack(spacing: gap) {
-                        CircleKey(systemImage: "chevron.left", label: "Back", size: key) { model.press(.back) }
-                        CircleKey(systemImage: "playpause.fill", label: "Play or pause", size: key) { model.press(.play) }
-                        CircleKey(systemImage: "speaker.slash.fill", label: "Mute", size: key, iconSize: 20) { model.press(.volumeMute) }
-                    }
-                    VStack(spacing: gap) {
-                        CircleKey(systemImage: "house.fill", label: "Home", size: key, iconSize: 21) { model.press(.home) }
-                        VolumeRocker(width: key, height: key * 2 + gap,
-                                     onUp: { model.press(.volumeUp) },
-                                     onDown: { model.press(.volumeDown) })
-                    }
+                    buttonCluster(key: key, gap: gap)
+                    playbackRow(compact: compact)
                 }
-
-                Spacer(minLength: compact ? 16 : 28)
-
-                // Playback row, quieter than the main keys.
-                HStack(spacing: compact ? 18 : 24) {
-                    CircleKey(systemImage: "backward.fill", label: "Rewind", size: 52, iconSize: 17) { model.press(.rewind) }
-                    CircleKey(systemImage: "gobackward", label: "Instant replay", size: 52, iconSize: 17) { model.press(.instantReplay) }
-                    CircleKey(systemImage: "asterisk", label: "Options", size: 52, iconSize: 17) { model.press(.options) }
-                    CircleKey(systemImage: "forward.fill", label: "Fast forward", size: 52, iconSize: 17) { model.press(.forward) }
-                }
-                .opacity(0.92)
+                .padding(.horizontal, compact ? 22 : 28)
+                .padding(.vertical, compact ? 18 : 24)
+                .background { remoteBody }
+                .padding(.horizontal, 20)
 
                 Spacer(minLength: 12)
             }
@@ -94,12 +77,67 @@ struct RemoteView: View {
         }
     }
 
-    /// Pure black with a faint white lift at the top so the glass has something to refract.
+    /// Siri Remote layout: back | TV, play/pause | volume, mute | volume
+    private func buttonCluster(key: CGFloat, gap: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 44) {
+            VStack(spacing: gap) {
+                CircleKey(systemImage: "chevron.left", label: "Back", size: key,
+                          longPress: hold(.back)) { model.press(.back) }
+                CircleKey(systemImage: "playpause.fill", label: "Play or pause", size: key,
+                          longPress: hold(.play)) { model.press(.play) }
+                CircleKey(systemImage: "speaker.slash.fill", label: "Mute", size: key, iconSize: 20) {
+                    model.press(.volumeMute)
+                }
+            }
+            VStack(spacing: gap) {
+                CircleKey(systemImage: "house.fill", label: "Home", size: key, iconSize: 21,
+                          longPress: hold(.home)) { model.press(.home) }
+                VolumeRocker(width: key, height: key * 2 + gap,
+                             onUp: { model.press(.volumeUp) },
+                             onDown: { model.press(.volumeDown) })
+            }
+        }
+    }
+
+    /// Playback row, quieter than the main keys. Hold rewind / fast forward to scan.
+    private func playbackRow(compact: Bool) -> some View {
+        HStack(spacing: compact ? 16 : 20) {
+            playbackKey("backward.fill", "Rewind", .rewind)
+            playbackKey("gobackward", "Instant replay", .instantReplay)
+            playbackKey("asterisk", "Options", .options)
+            playbackKey("forward.fill", "Fast forward", .forward)
+        }
+        .opacity(0.92)
+    }
+
+    private func playbackKey(_ systemImage: String, _ label: String, _ key: RokuKey) -> some View {
+        CircleKey(systemImage: systemImage, label: label, size: 48, iconSize: 16,
+                  longPress: hold(key)) { model.press(key) }
+    }
+
+    /// Long press for a key: held down on the Roku until the finger lifts.
+    private func hold(_ key: RokuKey) -> LongPress {
+        LongPress(began: { model.holdBegan(key) }, ended: { model.holdEnded(key) })
+    }
+
+    /// The remote's body: a dark slab with a lit edge, like the aluminium Siri Remote seen at night.
+    private var remoteBody: some View {
+        let shape = RoundedRectangle(cornerRadius: 46, style: .continuous)
+        return shape
+            .fill(LinearGradient(colors: [Color.white.opacity(0.075), Color.white.opacity(0.015)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay { shape.stroke(Palette.rim, lineWidth: 1) }
+            .shadow(color: .black.opacity(0.6), radius: 30, y: 16)
+    }
+
+    /// Black with soft light at the top and bottom so the glass has something to refract.
     private var background: some View {
         ZStack {
             Palette.background
-            RadialGradient(colors: [Color.white.opacity(0.09), .clear],
-                           center: .top, startRadius: 0, endRadius: 420)
+            RadialGradient(colors: [Color.white.opacity(0.11), .clear],
+                           center: .top, startRadius: 0, endRadius: 460)
+            RadialGradient(colors: [Color.white.opacity(0.05), .clear],
+                           center: .bottom, startRadius: 0, endRadius: 380)
         }
         .ignoresSafeArea()
     }
