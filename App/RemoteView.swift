@@ -71,11 +71,11 @@ struct RemoteView: View {
 
     private var topBar: some View {
         HStack {
-            GlassIconButton(systemImage: "keyboard", label: "Keyboard") {
+            GlassIconButton(icon: "keyboard", label: "Keyboard") {
                 if model.device == nil { model.showPicker = true } else { model.showKeyboard = true }
             }
             Spacer()
-            GlassIconButton(systemImage: "power", label: "Power") {
+            GlassIconButton(icon: "power", label: "Power") {
                 model.press(.power)
             }
         }
@@ -118,16 +118,16 @@ struct RemoteView: View {
     private func buttonCluster(key: CGFloat, gap: CGFloat) -> some View {
         HStack(alignment: .top, spacing: 44) {
             VStack(spacing: gap) {
-                CircleKey(systemImage: "chevron.left", label: "Back", size: key,
+                CircleKey(icon: "chevron-left", label: "Back", size: key,
                           longPress: hold(.back)) { model.press(.back) }
-                CircleKey(systemImage: "playpause.fill", label: "Play or pause", size: key,
+                CircleKey(icon: "play", secondIcon: "pause", label: "Play or pause", size: key, iconSize: 18,
                           longPress: hold(.play)) { model.press(.play) }
-                CircleKey(systemImage: "speaker.slash.fill", label: "Mute", size: key, iconSize: 20) {
+                CircleKey(icon: "volume-x", label: "Mute", size: key) {
                     model.press(.volumeMute)
                 }
             }
             VStack(spacing: gap) {
-                CircleKey(systemImage: "house.fill", label: "Home", size: key, iconSize: 21,
+                CircleKey(icon: "house", label: "Home", size: key,
                           longPress: hold(.home)) { model.press(.home) }
                 VolumeRocker(width: key, height: key * 2 + gap,
                              onUp: { model.press(.volumeUp) },
@@ -139,16 +139,16 @@ struct RemoteView: View {
     /// Playback row, quieter than the main keys. Hold rewind / fast forward to scan.
     private func playbackRow(compact: Bool) -> some View {
         HStack(spacing: compact ? 16 : 20) {
-            playbackKey("backward.fill", "Rewind", .rewind)
-            playbackKey("gobackward", "Instant replay", .instantReplay)
+            playbackKey("rewind", "Rewind", .rewind)
+            playbackKey("rotate-ccw", "Instant replay", .instantReplay)
             playbackKey("asterisk", "Options", .options)
-            playbackKey("forward.fill", "Fast forward", .forward)
+            playbackKey("fast-forward", "Fast forward", .forward)
         }
         .opacity(0.92)
     }
 
-    private func playbackKey(_ systemImage: String, _ label: String, _ key: RokuKey) -> some View {
-        CircleKey(systemImage: systemImage, label: label, size: 48, iconSize: 16,
+    private func playbackKey(_ icon: String, _ label: String, _ key: RokuKey) -> some View {
+        CircleKey(icon: icon, label: label, size: 48, iconSize: 19,
                   longPress: hold(key)) { model.press(key) }
     }
 

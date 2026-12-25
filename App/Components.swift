@@ -40,6 +40,22 @@ enum Haptics {
     static func hold() { medium.impactOccurred(intensity: 1) }
 }
 
+// MARK: - Icons
+
+/// An icon from the Lucide set (lucide.dev), tinted by the surrounding foreground style.
+struct Icon: View {
+    let name: String
+    var size: CGFloat = 22
+
+    var body: some View {
+        Image("lucide-\(name)")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+    }
+}
+
 // MARK: - Liquid Glass
 
 extension View {
@@ -208,10 +224,12 @@ struct RemoteKey<Label: View, S: Shape>: View {
 
 /// Circular glass key.
 struct CircleKey: View {
-    let systemImage: String
+    let icon: String
+    /// A second icon drawn beside the first, for play/pause.
+    var secondIcon: String? = nil
     let label: String
     var size: CGFloat = 70
-    var iconSize: CGFloat = 22
+    var iconSize: CGFloat = 24
     var repeats: Bool = false
     var longPress: LongPress? = nil
     let action: () -> Void
@@ -219,8 +237,12 @@ struct CircleKey: View {
     var body: some View {
         RemoteKey(shape: Circle(), repeats: repeats, longPress: longPress,
                   accessibilityName: label, action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: iconSize, weight: .medium))
+            HStack(spacing: 0) {
+                Icon(name: icon, size: iconSize)
+                if let secondIcon {
+                    Icon(name: secondIcon, size: iconSize)
+                }
+            }
         }
         .frame(width: size, height: size)
     }
@@ -238,7 +260,7 @@ struct VolumeRocker: View {
             RemoteKey(shape: UnevenRoundedRectangle(topLeadingRadius: width / 2, bottomLeadingRadius: 0,
                                                     bottomTrailingRadius: 0, topTrailingRadius: width / 2),
                       repeats: true, drawsSurface: false, accessibilityName: "Volume up", action: onUp) {
-                Image(systemName: "plus").font(.system(size: 22, weight: .medium))
+                Icon(name: "plus", size: 24)
             }
             Capsule()
                 .fill(Color.white.opacity(0.14))
@@ -246,7 +268,7 @@ struct VolumeRocker: View {
             RemoteKey(shape: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: width / 2,
                                                     bottomTrailingRadius: width / 2, topTrailingRadius: 0),
                       repeats: true, drawsSurface: false, accessibilityName: "Volume down", action: onDown) {
-                Image(systemName: "minus").font(.system(size: 22, weight: .medium))
+                Icon(name: "minus", size: 24)
             }
         }
         .frame(width: width, height: height)
@@ -256,7 +278,7 @@ struct VolumeRocker: View {
 
 /// Small glass circle used in the top bar.
 struct GlassIconButton: View {
-    let systemImage: String
+    let icon: String
     let label: String
     let action: () -> Void
 
@@ -265,8 +287,7 @@ struct GlassIconButton: View {
             Haptics.tap()
             action()
         } label: {
-            Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .semibold))
+            Icon(name: icon, size: 20)
                 .foregroundStyle(.white)
                 .frame(width: 46, height: 46)
                 .contentShape(Circle())

@@ -52,3 +52,7 @@ App/                           SwiftUI app: remote, touchpad, device picker, key
 Shared/                        Roku ECP client, discovery, storage, App Intents
 Widget/                        Control Center controls (WidgetKit ControlWidget)
 ```
+
+## Icons
+
+In-app icons are from [Lucide](https://lucide.dev) (ISC, see `LUCIDE-LICENSE`). Control Center and Shortcuts use SF Symbols, which iOS requires there without custom symbol files.

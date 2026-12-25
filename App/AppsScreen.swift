@@ -30,7 +30,7 @@ struct AppsScreen: View {
 
     private var bar: some View {
         HStack(spacing: 12) {
-            GlassIconButton(systemImage: "xmark", label: "Back to remote") { close() }
+            GlassIconButton(icon: "x", label: "Back to remote") { close() }
             Spacer()
             Text("Apps")
                 .font(.headline)
@@ -42,14 +42,13 @@ struct AppsScreen: View {
     private var wallpaperMenu: some View {
         HStack(spacing: 8) {
             if wallpaper != nil {
-                GlassIconButton(systemImage: "trash", label: "Remove wallpaper") {
+                GlassIconButton(icon: "trash-2", label: "Remove wallpaper") {
                     Wallpaper.remove()
                     wallpaper = nil
                 }
             }
             PhotosPicker(selection: $photo, matching: .images) {
-                Image(systemName: "photo")
-                    .font(.system(size: 17, weight: .semibold))
+                Icon(name: "image", size: 20)
                     .foregroundStyle(.white)
                     .frame(width: 46, height: 46)
                     .liquidGlass(in: Circle())
@@ -127,8 +126,7 @@ struct AppsScreen: View {
             Haptics.tap()
             model.toggleFavourite(app)
         } label: {
-            Image(systemName: isFavourite ? "star.fill" : "star")
-                .font(.footnote.weight(.semibold))
+            Icon(name: isFavourite ? "star-filled" : "star", size: 14)
                 .foregroundStyle(.white)
                 .padding(7)
                 .background(.black.opacity(0.65), in: Circle())

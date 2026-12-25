@@ -32,8 +32,7 @@ struct DevicePickerView: View {
                                 }
                                 Spacer()
                                 if device.id == model.device?.id {
-                                    Image(systemName: "checkmark")
-                                        .font(.body.weight(.semibold))
+                                    Icon(name: "check", size: 18)
                                         .foregroundStyle(.primary)
                                 }
                             }
@@ -72,7 +71,7 @@ struct DevicePickerView: View {
                     Button {
                         model.scan()
                     } label: {
-                        Image(systemName: "arrow.clockwise")
+                        Icon(name: "refresh-cw", size: 18)
                     }
                     .disabled(model.isScanning)
                     .accessibilityLabel("Scan again")
