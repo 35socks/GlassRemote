@@ -106,6 +106,8 @@ struct RemoteKey<Label: View, S: Shape>: View {
 
     @State private var isPressed = false
     @State private var isHeld = false
+    /// Set once the finger slides off, so the rest of that touch is ignored.
+    @State private var slidOff = false
     @State private var holdTask: Task<Void, Never>?
     @GestureState private var touching = false
 
@@ -122,14 +124,20 @@ struct RemoteKey<Label: View, S: Shape>: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .updating($touching) { _, state, _ in state = true }
-                .onChanged { _ in touchDown() }
-                .onEnded { _ in touchUp(commit: true) }
+                .onChanged { value in touchMoved(value.translation) }
+                .onEnded { _ in
+                    if !slidOff { touchUp(commit: true) }
+                    slidOff = false
+                }
         )
         .onChange(of: touching) { _, isTouching in
             // A cancelled touch (incoming call, sheet, app switch) never reaches onEnded.
             // Check on the next turn of the run loop, after onEnded would have run.
             guard !isTouching else { return }
-            Task { @MainActor in if isPressed { touchUp(commit: false) } }
+            Task { @MainActor in
+                if isPressed { touchUp(commit: false) }
+                slidOff = false
+            }
         }
         .onDisappear { if isPressed { touchUp(commit: false) } }
         .accessibilityElement()
@@ -144,6 +152,16 @@ struct RemoteKey<Label: View, S: Shape>: View {
             content.glassSurface(shape, pressed: isPressed, held: isHeld)
         } else {
             content.background { shape.fill(isPressed ? Palette.pressed : Color.clear) }
+        }
+    }
+
+    private func touchMoved(_ translation: CGSize) {
+        guard !slidOff else { return }
+        if hypot(translation.width, translation.height) > 60 {
+            slidOff = true
+            touchUp(commit: false)
+        } else {
+            touchDown()
         }
     }
 

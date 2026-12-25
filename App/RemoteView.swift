@@ -48,6 +48,11 @@ struct RemoteView: View {
                 .presentationDetents([.height(200)])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $model.showApps) {
+            AppsSheet()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .alert("Can't Control Roku", isPresented: Binding(
             get: { model.alertMessage != nil },
             set: { if !$0 { model.alertMessage = nil } }
@@ -64,6 +69,9 @@ struct RemoteView: View {
             HStack(spacing: 12) {
                 GlassIconButton(systemImage: "keyboard", label: "Keyboard") {
                     if model.device == nil { model.showPicker = true } else { model.showKeyboard = true }
+                }
+                GlassIconButton(systemImage: "square.grid.2x2", label: "Apps") {
+                    if model.device == nil { model.showPicker = true } else { model.showApps = true }
                 }
                 Spacer(minLength: 0)
                 StatusPill(name: model.device?.name, status: model.status) {

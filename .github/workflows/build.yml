@@ -60,6 +60,14 @@ jobs:
           path: GlassRemote-unsigned.ipa
           if-no-files-found: error
 
+      - name: Show compiler errors
+        if: failure()
+        run: |
+          test -f xcodebuild.log || exit 0
+          grep -E "error:" xcodebuild.log | sort -u | head -n 10 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4

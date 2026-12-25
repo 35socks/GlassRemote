@@ -40,6 +40,34 @@ enum RokuKey: String, Sendable {
     case enter = "Enter"
 }
 
+/// An installed channel, from `/query/apps`.
+struct RokuApp: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+}
+
+private final class AppListCollector: NSObject, XMLParserDelegate {
+    var apps: [RokuApp] = []
+    private var id: String?
+    private var name = ""
+
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
+                qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        id = elementName == "app" ? attributeDict["id"] : nil
+        name = ""
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        name += string
+    }
+
+    func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?,
+                qualifiedName qName: String?) {
+        if elementName == "app", let id { apps.append(RokuApp(id: id, name: name)) }
+        id = nil
+    }
+}
+
 enum RokuError: LocalizedError {
     case badResponse(Int)
     case limitedMode
@@ -140,6 +168,28 @@ enum RokuClient {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
         guard let encoded = String(character).addingPercentEncoding(withAllowedCharacters: allowed) else { return }
         try await post("/keypress/Lit_\(encoded)", to: device)
+    }
+
+    static func apps(on device: RokuDevice) async throws -> [RokuApp] {
+        guard let url = URL(string: device.baseURLString + "/query/apps") else { throw RokuError.invalidAddress }
+        let (data, response) = try await session.data(from: url)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if code == 403 { throw RokuError.limitedMode }
+        guard (200..<300).contains(code) else { throw RokuError.badResponse(code) }
+
+        let collector = AppListCollector()
+        let parser = XMLParser(data: data)
+        parser.delegate = collector
+        parser.parse()
+        return collector.apps
+    }
+
+    static func launch(_ app: RokuApp, on device: RokuDevice) async throws {
+        try await post("/launch/\(app.id)", to: device)
+    }
+
+    static func iconURL(for app: RokuApp, on device: RokuDevice) -> URL? {
+        URL(string: device.baseURLString + "/query/icon/\(app.id)")
     }
 
     static func deviceInfo(host: String, port: Int = 8060, timeout: TimeInterval = 3) async throws -> DeviceInfo {

@@ -4,10 +4,11 @@ A Roku remote for iPhone, styled after the Apple TV Siri Remote. Black and white
 
 ## What's in it
 
-- **Clickpad** — tap the centre for OK (hold it for a long-press OK), tap the ring for arrows (hold to repeat), or swipe anywhere and it steps like a trackpad, one press per swipe distance with a haptic tick.
-- **Long press** — hold OK, Back, Home, Play/Pause, Rewind, Instant Replay, Options or Fast Forward for about half a second. You feel a firmer tap and a ring lights up around the key, and the key is held down on the Roku (ECP `keydown`) until you lift your finger (`keyup`), just like holding a button on a physical remote. Hold Rewind or Fast Forward to scan, or hold OK where an app uses it. A held key is always released if the touch is interrupted or the app leaves the screen.
+- **Clickpad** — tap the centre for OK (hold it for a long-press OK), tap the ring for arrows (hold one to hold it down on the Roku), or swipe anywhere and it steps like a trackpad, one press per swipe distance with a haptic tick.
+- **Long press** — hold OK, an arrow, Back, Home, Play/Pause, Rewind, Instant Replay, Options or Fast Forward for about half a second. You feel a firmer tap and a ring lights up around the key, and the key is held down on the Roku (ECP `keydown`) until you lift your finger (`keyup`), just like holding a button on a physical remote. Hold Rewind or Fast Forward to scan, or hold OK where an app uses it. Slide your finger off a key to cancel. A held key is released if the touch is interrupted or the app leaves the screen.
 - **Siri Remote layout** — Back | Home, Play/Pause | Volume, Mute | Volume. The volume rocker repeats while held.
 - **Playback row** — Rewind, Instant Replay, Options (✱), Fast Forward.
+- **Apps** — a grid of the channels on your Roku; tap one to launch it.
 - **Keyboard** — types into Roku search and sign-in boxes as you type, including deletes.
 - **Status pill** — device name with Online / Offline in a Liquid Glass capsule. Tap to switch devices or add one by IP.
 - **Auto-discovery** — finds Rokus on your Wi-Fi as soon as the app opens and follows a device if its IP address changes.
