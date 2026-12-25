@@ -9,6 +9,8 @@ struct AppsScreen: View {
     @State private var message: String? = "Loading apps…"
     @State private var wallpaper: UIImage? = Wallpaper.load()
     @State private var photo: PhotosPickerItem?
+    /// The app whose preview card is showing.
+    @State private var preview: RokuApp?
 
     private let columns: [GridItem] = [GridItem(.adaptive(minimum: 96), spacing: 14)]
 
@@ -20,6 +22,8 @@ struct AppsScreen: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .background { backdrop }
+        .overlay { previewCard }
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: preview)
         .task { await load() }
         .onChange(of: photo) { (_: PhotosPickerItem?, item: PhotosPickerItem?) in
             if let item { choose(item) }
@@ -139,8 +143,7 @@ struct AppsScreen: View {
     private func launcher(_ app: RokuApp) -> some View {
         Button {
             Haptics.tap()
-            model.launch(app)
-            close()
+            preview = app
         } label: {
             VStack(spacing: 6) {
                 AppIcon(app: app)
@@ -155,7 +158,22 @@ struct AppsScreen: View {
         .buttonStyle(.plain)
     }
 
+    @ViewBuilder
+    private var previewCard: some View {
+        if let app = preview {
+            AppPreview(app: app,
+                       onOpen: { open(app) },
+                       onDismiss: { preview = nil })
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
+        }
+    }
+
     // MARK: Actions
+
+    private func open(_ app: RokuApp) {
+        model.launch(app)
+        close()
+    }
 
     private func close() {
         model.showApps = false

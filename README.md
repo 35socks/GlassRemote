@@ -8,7 +8,7 @@ A Roku remote for iPhone, styled after the Apple TV Siri Remote. Black and white
 - **Long press** — hold OK, an arrow, Back, Home, Play/Pause, Rewind, Instant Replay, Options or Fast Forward for about half a second. You feel a firmer tap and a ring lights up around the key, and the key is held down on the Roku (ECP `keydown`) until you lift your finger (`keyup`), just like holding a button on a physical remote. Hold Rewind or Fast Forward to scan, or hold OK where an app uses it. Slide your finger off a key to cancel. A held key is released if the touch is interrupted or the app leaves the screen.
 - **Siri Remote layout** — Back | Home, Play/Pause | Volume, Mute | Volume. The volume rocker repeats while held.
 - **Playback row** — Rewind, Instant Replay, Options (✱), Fast Forward.
-- **Apps** — slide left or right anywhere off the touchpad for a translucent screen of your channels over a wallpaper you pick from Photos. Star favourites to list them first.
+- **Apps** — slide left or right anywhere off the touchpad for a translucent screen of your channels over a wallpaper you pick from Photos. Tap an app for a glass preview card with its description and Open and Favourite buttons. Star favourites to list them first.
 - **Keyboard** — types into Roku search and sign-in boxes as you type, including deletes.
 - **TV name** — shown inside the touchpad; it fades when the remote is idle and returns on touch. Tap it to switch devices or add one by IP.
 - **Auto-discovery** — finds Rokus on your Wi-Fi as soon as the app opens and follows a device if its IP address changes.
