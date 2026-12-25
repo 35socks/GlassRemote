@@ -24,6 +24,11 @@ enum DeviceStore {
         }
     }
 
+    static var favourites: [RokuApp] {
+        get { decode([RokuApp].self, key: "favouriteApps") ?? [] }
+        set { encode(newValue, key: "favouriteApps") }
+    }
+
     static var known: [RokuDevice] {
         decode([RokuDevice].self, key: knownKey) ?? []
     }

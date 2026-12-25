@@ -16,6 +16,7 @@ final class RemoteModel {
     var showPicker = false
     var showKeyboard = false
     var showApps = false
+    private(set) var favourites: [RokuApp] = DeviceStore.favourites
     var alertMessage: String?
 
     @ObservationIgnored private var pollTask: Task<Void, Never>?
@@ -192,6 +193,19 @@ final class RemoteModel {
     func type(_ text: String) {
         guard let target = device, !text.isEmpty else { return }
         commands?.yield((.text(text), target))
+    }
+
+    func isFavourite(_ app: RokuApp) -> Bool {
+        favourites.contains { $0.id == app.id }
+    }
+
+    func toggleFavourite(_ app: RokuApp) {
+        if isFavourite(app) {
+            favourites.removeAll { $0.id == app.id }
+        } else {
+            favourites.append(app)
+        }
+        DeviceStore.favourites = favourites
     }
 
     func launch(_ app: RokuApp) {

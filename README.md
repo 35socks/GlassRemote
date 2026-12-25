@@ -1,14 +1,14 @@
 # Glass Remote
 
-A Roku remote for iPhone, styled after the Apple TV Siri Remote. Black and white, SF type throughout, and every control made of Liquid Glass on iOS 26: glass keys with a lit rim, a glass clickpad, all set on a dark slab like the remote itself. Controls in Control Center too.
+A Roku remote for iPhone, styled after the Apple TV Siri Remote. Black and white, SF type throughout, and every control made of Liquid Glass on iOS 26: glass keys with a lit rim, a large glass touchpad, all on a plain black background. Controls in Control Center too.
 
 ## What's in it
 
-- **Clickpad** — tap the centre for OK (hold it for a long-press OK), tap the ring for arrows (hold one to hold it down on the Roku), or swipe anywhere and it steps like a trackpad, one press per swipe distance with a haptic tick.
+- **Touchpad** — tap anywhere for OK (hold for a long-press OK), or swipe for exactly one arrow press (rest your finger after it to hold that arrow).
 - **Long press** — hold OK, an arrow, Back, Home, Play/Pause, Rewind, Instant Replay, Options or Fast Forward for about half a second. You feel a firmer tap and a ring lights up around the key, and the key is held down on the Roku (ECP `keydown`) until you lift your finger (`keyup`), just like holding a button on a physical remote. Hold Rewind or Fast Forward to scan, or hold OK where an app uses it. Slide your finger off a key to cancel. A held key is released if the touch is interrupted or the app leaves the screen.
 - **Siri Remote layout** — Back | Home, Play/Pause | Volume, Mute | Volume. The volume rocker repeats while held.
 - **Playback row** — Rewind, Instant Replay, Options (✱), Fast Forward.
-- **Apps** — a grid of the channels on your Roku; tap one to launch it.
+- **Apps** — pull up the bottom drawer for every channel on your Roku. Star your favourites to keep them in the drawer. The keyboard button is there too.
 - **Keyboard** — types into Roku search and sign-in boxes as you type, including deletes.
 - **Status pill** — device name with Online / Offline in a Liquid Glass capsule. Tap to switch devices or add one by IP.
 - **Auto-discovery** — finds Rokus on your Wi-Fi as soon as the app opens and follows a device if its IP address changes.
@@ -48,7 +48,7 @@ Roku's documented method is SSDP multicast, but iOS only allows multicast for ap
 ```
 project.yml                    XcodeGen spec (app + Control Center extension)
 .github/workflows/build.yml    Unsigned IPA build
-App/                           SwiftUI app: remote, clickpad, device picker, keyboard
+App/                           SwiftUI app: remote, touchpad, device picker, keyboard
 Shared/                        Roku ECP client, discovery, storage, App Intents
 Widget/                        Control Center controls (WidgetKit ControlWidget)
 ```

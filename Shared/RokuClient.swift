@@ -41,7 +41,7 @@ enum RokuKey: String, Sendable {
 }
 
 /// An installed channel, from `/query/apps`.
-struct RokuApp: Identifiable, Hashable, Sendable {
+struct RokuApp: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let name: String
 }

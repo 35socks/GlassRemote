@@ -25,16 +25,46 @@ struct AppsSheet: View {
             .padding(20)
         }
         .task { await load() }
+        .safeAreaInset(edge: .top) { header }
+    }
+
+    private var header: some View {
+        Text("Tap a star to add a favourite")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.top, 18)
     }
 
     private func tile(_ app: RokuApp) -> some View {
+        launcher(app)
+            .overlay(alignment: .topTrailing) { star(app) }
+    }
+
+    private func star(_ app: RokuApp) -> some View {
+        let isFavourite: Bool = model.isFavourite(app)
+        return Button {
+            Haptics.tap()
+            model.toggleFavourite(app)
+        } label: {
+            Image(systemName: isFavourite ? "star.fill" : "star")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(7)
+                .background(.black.opacity(0.65), in: Circle())
+                .padding(4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isFavourite ? "Remove \(app.name) from favourites" : "Add \(app.name) to favourites")
+    }
+
+    private func launcher(_ app: RokuApp) -> some View {
         Button {
             Haptics.tap()
             model.launch(app)
             dismiss()
         } label: {
             VStack(spacing: 6) {
-                icon(app)
+                AppIcon(app: app)
                     .aspectRatio(4.0 / 3.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Text(app.name)
@@ -46,21 +76,27 @@ struct AppsSheet: View {
         .buttonStyle(.plain)
     }
 
-    private func icon(_ app: RokuApp) -> some View {
-        let url: URL? = model.device.flatMap { RokuClient.iconURL(for: app, on: $0) }
-        return AsyncImage(url: url) { image in
-            image.resizable()
-        } placeholder: {
-            Color(white: 0.14)
-        }
-    }
-
     private func load() async {
         do {
             apps = try await model.apps()
             message = apps.isEmpty ? "No apps found." : nil
         } catch {
             message = (error as? RokuError)?.errorDescription ?? "Couldn't reach your Roku."
+        }
+    }
+}
+
+/// A channel's artwork, loaded from the selected Roku.
+struct AppIcon: View {
+    @Environment(RemoteModel.self) private var model
+    let app: RokuApp
+
+    var body: some View {
+        let url: URL? = model.device.flatMap { RokuClient.iconURL(for: app, on: $0) }
+        AsyncImage(url: url) { image in
+            image.resizable()
+        } placeholder: {
+            Color(white: 0.14)
         }
     }
 }
