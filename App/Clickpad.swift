@@ -7,6 +7,7 @@ struct Clickpad: View {
     let onKey: (RokuKey) -> Void
     var onHoldBegan: (RokuKey) -> Void = { _ in }
     var onHoldEnded: (RokuKey) -> Void = { _ in }
+    var onTouch: () -> Void = {}
 
     /// What this touch means so far: OK until it moves, then the swiped arrow.
     @State private var target: RokuKey?
@@ -70,6 +71,7 @@ struct Clickpad: View {
     private func handleChange(_ value: DragGesture.Value) {
         touchPoint = value.location
         if target == nil {
+            onTouch()
             target = .select
             swiped = false
             scheduleHold(.select)

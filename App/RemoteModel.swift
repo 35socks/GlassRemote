@@ -16,6 +16,8 @@ final class RemoteModel {
     var showPicker = false
     var showKeyboard = false
     var showApps = false
+    /// Counts button presses and touches, so on-screen labels know when the remote is idle.
+    private(set) var activity = 0
     private(set) var favourites: [RokuApp] = DeviceStore.favourites
     var alertMessage: String?
 
@@ -156,7 +158,12 @@ final class RemoteModel {
 
     // MARK: Commands
 
+    func noteActivity() {
+        activity += 1
+    }
+
     func press(_ key: RokuKey) {
+        noteActivity()
         guard let target = device else {
             showPicker = true
             return
@@ -166,6 +173,7 @@ final class RemoteModel {
 
     /// Long press: holds the key down on the Roku until `holdEnded` is called.
     func holdBegan(_ key: RokuKey) {
+        noteActivity()
         guard let target = device else {
             showPicker = true
             return

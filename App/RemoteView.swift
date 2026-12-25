@@ -3,6 +3,11 @@ import SwiftUI
 struct RemoteView: View {
     @Environment(RemoteModel.self) private var model
 
+    /// Where the touchpad sits, so that swipes on it stay arrow presses.
+    @State private var padFrame: CGRect = .zero
+    /// The side the apps screen slides in from.
+    @State private var appsEdge: Edge = .trailing
+
     var body: some View {
         @Bindable var model = model
 
@@ -20,19 +25,28 @@ struct RemoteView: View {
 
                 Clickpad(onKey: { model.press($0) },
                          onHoldBegan: { model.holdBegan($0) },
-                         onHoldEnded: { model.holdEnded($0) })
+                         onHoldEnded: { model.holdEnded($0) },
+                         onTouch: { model.noteActivity() })
+                    .overlay(alignment: .top) { DeviceNameTag() }
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: .global)
+                    } action: { frame in
+                        padFrame = frame
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 20)
 
                 buttonCluster(key: key, gap: gap)
 
                 playbackRow(compact: compact)
-
-                AppDrawer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(background)
+        .contentShape(Rectangle())
+        .simultaneousGesture(sideSwipe)
+        .overlay { appsOverlay }
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: model.showApps)
         .sheet(isPresented: $model.showPicker) {
             DevicePickerView()
                 .presentationDetents([.medium, .large])
@@ -43,11 +57,6 @@ struct RemoteView: View {
                 .presentationDetents([.height(200)])
                 .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $model.showApps) {
-            AppsSheet()
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
         .alert("Can't Control Roku", isPresented: Binding(
             get: { model.alertMessage != nil },
             set: { if !$0 { model.alertMessage = nil } }
@@ -56,18 +65,52 @@ struct RemoteView: View {
         } message: {
             Text(model.alertMessage ?? "")
         }
+        .accessibilityAction(named: "Apps") { toggleApps(swipedLeft: true) }
         .task { model.start() }
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
-            StatusPill(name: model.device?.name, status: model.status) {
-                model.showPicker = true
+        HStack {
+            GlassIconButton(systemImage: "keyboard", label: "Keyboard") {
+                if model.device == nil { model.showPicker = true } else { model.showKeyboard = true }
             }
-            Spacer(minLength: 0)
+            Spacer()
             GlassIconButton(systemImage: "power", label: "Power") {
                 model.press(.power)
             }
+        }
+    }
+
+    /// A long sideways slide anywhere off the touchpad opens or closes the apps screen.
+    private var sideSwipe: some Gesture {
+        DragGesture(minimumDistance: 30, coordinateSpace: .global)
+            .onEnded { (value: DragGesture.Value) in
+                let dx: CGFloat = value.translation.width
+                let dy: CGFloat = value.translation.height
+                if abs(dx) < 80 || abs(dx) < abs(dy) * 1.5 { return }
+                if !model.showApps && padFrame.contains(value.startLocation) { return }
+                toggleApps(swipedLeft: dx < 0)
+            }
+    }
+
+    private func toggleApps(swipedLeft: Bool) {
+        if model.showApps {
+            model.showApps = false
+        } else if model.device == nil {
+            model.showPicker = true
+        } else {
+            appsEdge = swipedLeft ? .trailing : .leading
+            model.showApps = true
+        }
+    }
+
+    @ViewBuilder
+    private var appsOverlay: some View {
+        if model.showApps {
+            AppsScreen()
+                .simultaneousGesture(sideSwipe)
+                .transition(.move(edge: appsEdge))
+                .accessibilityAddTraits(.isModal)
         }
     }
 
@@ -127,49 +170,57 @@ struct RemoteView: View {
     }
 }
 
-/// Device name and Online/Offline in a Liquid Glass capsule. Tap to choose a device.
-struct StatusPill: View {
-    let name: String?
-    let status: RemoteModel.Status
-    let action: () -> Void
+/// The TV's name, shown inside the top of the touchpad. It fades away when the remote is
+/// idle and comes back on the next touch. Tap it while it's showing to choose a device.
+struct DeviceNameTag: View {
+    @Environment(RemoteModel.self) private var model
+    @State private var awake: Bool = true
 
     private var statusText: String {
-        switch status {
+        switch model.status {
         case .online: return "Online"
-        case .offline: return name == nil ? "No device" : "Offline"
+        case .offline: return model.device == nil ? "No device" : "Offline"
         case .searching: return "Searching…"
         }
     }
 
     var body: some View {
-        Button {
+        // Stays put while there is a problem to tell you about.
+        let visible: Bool = awake || model.status != .online
+        return Button {
             Haptics.tap()
-            action()
+            model.showPicker = true
         } label: {
-            VStack(spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(name ?? "Choose Roku")
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Palette.secondaryText)
-                }
-                Text(statusText)
-                    .font(.caption)
-                    .foregroundStyle(status == .online ? Color.white.opacity(0.85) : Palette.secondaryText)
-                    .contentTransition(.opacity)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 22)
-            .frame(height: 46)
-            .frame(maxWidth: 220)
-            .contentShape(Capsule())
+            label
         }
         .buttonStyle(.plain)
-        .liquidGlass(in: Capsule())
-        .animation(.easeInOut(duration: 0.2), value: status)
-        .accessibilityLabel("\(name ?? "No Roku selected"), \(statusText)")
+        .padding(.top, 14)
+        .opacity(visible ? 1 : 0)
+        .allowsHitTesting(visible)
+        .animation(.easeInOut(duration: 0.5), value: visible)
+        .task(id: model.activity) { await fadeLater() }
+        .accessibilityLabel("\(model.device?.name ?? "No Roku selected"), \(statusText)")
         .accessibilityHint("Choose a Roku device")
+    }
+
+    private var label: some View {
+        VStack(spacing: 2) {
+            Text(model.device?.name ?? "Choose Roku")
+                .font(.headline)
+                .lineLimit(1)
+            Text(statusText)
+                .font(.caption)
+                .foregroundStyle(Palette.secondaryText)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+    }
+
+    private func fadeLater() async {
+        awake = true
+        try? await Task.sleep(for: .seconds(4))
+        if !Task.isCancelled { awake = false }
     }
 }
